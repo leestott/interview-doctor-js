@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Doctor – AI Interview Prep</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #334155;
+      --text: #f1f5f9;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--surface2);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .logo-icon { font-size: 1.5rem; }
+
+    .badge {
+      font-size: 0.7rem;
+      background: var(--accent);
+      color: var(--bg);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid transparent;
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 0.875rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover { background: var(--accent); color: var(--bg); }
+    .btn-primary { background: var(--accent); color: var(--bg); font-weight: 600; }
+    .btn-primary:hover { background: var(--accent2); color: white; }
+
+    /* ── Main layout ── */
+    .app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    /* ── Setup panel ── */
+    .setup-panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .setup-panel h2 {
+      font-size: 1.1rem;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-group { margin-bottom: 16px; }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--surface2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .form-group textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .file-upload {
+      border: 2px dashed var(--surface2);
+      border-radius: var(--radius);
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .file-upload:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    .file-upload.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .file-upload-icon { font-size: 2rem; margin-bottom: 8px; }
+
+    .file-upload-text {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    .file-upload-hint {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .upload-status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .upload-status.success {
+      display: block;
+      background: rgba(74, 222, 128, 0.1);
+      color: var(--success);
+    }
+
+    .upload-status.error {
+      display: block;
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--error);
+    }
+
+    /* ── Chat area ── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 300px;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding-bottom: 16px;
+    }
+
+    .message {
+      padding: 16px;
+      border-radius: var(--radius);
+      max-width: 85%;
+      line-height: 1.6;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
+
+    .message.user {
+      background: var(--accent);
+      color: var(--bg);
+      align-self: flex-end;
+      font-weight: 500;
+    }
+
+    .message.assistant {
+      background: var(--surface);
+      align-self: flex-start;
+      border: 1px solid var(--surface2);
+    }
+
+    .message.system {
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      text-align: center;
+      align-self: center;
+      padding: 8px;
+    }
+
+    .sources {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--surface2);
+    }
+
+    .sources summary {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+
+    .sources .source-item {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      padding: 4px 0;
+    }
+
+    .source-score {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ── Input area ── */
+    .input-area {
+      display: flex;
+      gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--surface2);
+      margin-top: auto;
+    }
+
+    .input-area input {
+      flex: 1;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface2);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .input-area input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .input-area input:disabled {
+      opacity: 0.5;
+    }
+
+    /* ── Quick actions ── */
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .quick-action {
+      background: var(--surface);
+      border: 1px solid var(--surface2);
+      color: var(--text-dim);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.15s;
+    }
+
+    .quick-action:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Docs panel ── */
+    .docs-panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .docs-panel h3 {
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .doc-list { list-style: none; }
+
+    .doc-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--surface2);
+      font-size: 0.8rem;
+    }
+
+    .doc-item:last-child { border-bottom: none; }
+
+    .doc-item .doc-title { font-weight: 500; }
+
+    .doc-item .doc-meta {
+      color: var(--text-dim);
+      font-size: 0.75rem;
+    }
+
+    /* ── Loading ── */
+    .loading {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+      padding: 8px 0;
+    }
+
+    .loading span {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out both;
+    }
+
+    .loading span:nth-child(1) { animation-delay: -0.32s; }
+    .loading span:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      header { padding: 12px 16px; }
+      .app { padding: 16px; }
+      .message { max-width: 95%; }
+      .setup-panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <span class="logo-icon">🩺</span>
+      <span>Interview Doctor</span>
+      <span class="badge">OFFLINE</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="docsBtn" title="View indexed documents">📄 Docs</button>
+      <label>
+        <input type="checkbox" id="compactToggle" /> Edge mode
+      </label>
+    </div>
+  </header>
+
+  <div class="app">
+    <!-- Setup Panel -->
+    <div class="setup-panel" id="setupPanel">
+      <h2>📋 Interview Setup</h2>
+
+      <div class="form-group">
+        <label for="cvUpload">Upload your CV / Resume</label>
+        <div class="file-upload" id="dropZone">
+          <div class="file-upload-icon">📄</div>
+          <div class="file-upload-text">Drop a PDF, Markdown, or Text file here, or click to browse</div>
+          <div class="file-upload-hint">PDF, .md, .txt — up to 10 MB</div>
+          <input type="file" id="cvUpload" accept=".pdf,.md,.txt" hidden />
+        </div>
+        <div class="upload-status" id="uploadStatus"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="jobTitle">Job Title</label>
+        <input type="text" id="jobTitle" placeholder="e.g. Software Engineer" />
+      </div>
+
+      <div class="form-group">
+        <label for="jobLevel">Seniority Level</label>
+        <select id="jobLevel">
+          <option value="">Select level...</option>
+          <option value="Junior">Junior</option>
+          <option value="Mid">Mid</option>
+          <option value="Senior">Senior</option>
+          <option value="Staff">Staff</option>
+          <option value="Principal">Principal</option>
+          <option value="Lead">Lead</option>
+          <option value="Manager">Manager</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="jobDesc">Job Description (optional)</label>
+        <textarea id="jobDesc" placeholder="Paste the job description here for more targeted questions..."></textarea>
+      </div>
+
+      <button class="btn btn-primary" id="startBtn" style="width: 100%; justify-content: center;">
+        🚀 Generate Interview Questions
+      </button>
+    </div>
+
+    <!-- Docs Panel (hidden by default) -->
+    <div class="docs-panel" id="docsPanel" style="display: none;">
+      <h3>📚 Indexed Documents</h3>
+      <ul class="doc-list" id="docList"></ul>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="chat-area" id="chatArea"></div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions" id="quickActions" style="display: none;">
+      <button class="quick-action" data-q="Give me detailed coaching tips for each question">💡 Coaching Tips</button>
+      <button class="quick-action" data-q="What are my strongest talking points based on my CV?">💪 My Strengths</button>
+      <button class="quick-action" data-q="What gaps should I prepare to address?">🔍 Gap Analysis</button>
+      <button class="quick-action" data-q="Generate a mock interview with sample answers">🎭 Mock Interview</button>
+      <button class="quick-action" data-q="What behavioral questions should I expect?">🧠 Behavioral Qs</button>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="input-area">
+      <input type="text" id="chatInput" placeholder="Ask a follow-up question..." disabled />
+      <button class="btn btn-primary" id="sendBtn" disabled>Send</button>
+    </div>
+  </div>
+
+  <script>
+    // ── State ──
+    const state = { history: [], streaming: false };
+
+    // ── DOM refs ──
+    const $ = (id) => document.getElementById(id);
+    const chatArea = $("chatArea");
+    const chatInput = $("chatInput");
+    const sendBtn = $("sendBtn");
+    const startBtn = $("startBtn");
+    const docsBtn = $("docsBtn");
+    const docsPanel = $("docsPanel");
+    const docList = $("docList");
+    const setupPanel = $("setupPanel");
+    const quickActions = $("quickActions");
+    const dropZone = $("dropZone");
+    const cvUpload = $("cvUpload");
+    const uploadStatus = $("uploadStatus");
+    const compactToggle = $("compactToggle");
+
+    // ── File upload ──
+    dropZone.addEventListener("click", () => cvUpload.click());
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragover");
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) {
+        handleFileUpload(e.dataTransfer.files[0]);
+      }
+    });
+
+    cvUpload.addEventListener("change", () => {
+      if (cvUpload.files.length > 0) {
+        handleFileUpload(cvUpload.files[0]);
+      }
+    });
+
+    async function handleFileUpload(file) {
+      uploadStatus.className = "upload-status";
+      uploadStatus.textContent = "Uploading…";
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const data = await res.json();
+
+        if (data.success) {
+          uploadStatus.className = "upload-status success";
+          uploadStatus.textContent = `✅ ${data.filename} uploaded — ${data.chunks} chunks indexed (${data.totalChunks} total)`;
+        } else {
+          uploadStatus.className = "upload-status error";
+          uploadStatus.textContent = `❌ ${data.error}`;
+        }
+      } catch (err) {
+        uploadStatus.className = "upload-status error";
+        uploadStatus.textContent = `❌ Upload failed: ${err.message}`;
+      }
+    }
+
+    // ── Docs panel ──
+    docsBtn.addEventListener("click", async () => {
+      const isVisible = docsPanel.style.display !== "none";
+      if (isVisible) {
+        docsPanel.style.display = "none";
+        return;
+      }
+      try {
+        const res = await fetch("/api/docs");
+        const data = await res.json();
+        docList.innerHTML = "";
+        if (data.docs.length === 0) {
+          docList.innerHTML = '<li class="doc-item"><span class="doc-title">No documents indexed yet</span></li>';
+        } else {
+          for (const doc of data.docs) {
+            const li = document.createElement("li");
+            li.className = "doc-item";
+            li.innerHTML = `
+              <span class="doc-title">${esc(doc.title)}</span>
+              <span class="doc-meta">${esc(doc.category)} · ${doc.chunks} chunks</span>
+            `;
+            docList.appendChild(li);
+          }
+        }
+        docsPanel.style.display = "block";
+      } catch (err) {
+        docsPanel.style.display = "block";
+        docList.innerHTML = '<li class="doc-item"><span class="doc-title" style="color:var(--error)">Failed to load</span></li>';
+      }
+    });
+
+    // ── Start interview ──
+    startBtn.addEventListener("click", async () => {
+      const jobTitle = $("jobTitle").value.trim();
+      const jobLevel = $("jobLevel").value;
+      const jobDesc = $("jobDesc").value.trim();
+
+      if (!jobTitle) {
+        alert("Please enter a job title.");
+        return;
+      }
+
+      // Ingest job description if provided
+      if (jobDesc.length > 50) {
+        try {
+          const blob = new Blob([jobDesc], { type: "text/markdown" });
+          const formData = new FormData();
+          const file = new File([blob], "job-description.md", { type: "text/markdown" });
+          formData.append("file", file);
+          await fetch("/api/upload", { method: "POST", body: formData });
+        } catch (e) {
+          // Continue even if JD upload fails
+        }
+      }
+
+      setupPanel.style.display = "none";
+      quickActions.style.display = "flex";
+      chatInput.disabled = false;
+      sendBtn.disabled = false;
+
+      addMessage("system", `🎯 Generating interview questions for ${jobLevel || ""} ${jobTitle}...`);
+
+      const prompt = `Generate interview questions for a ${jobLevel}-level ${jobTitle} position. 
+Use the candidate's CV/resume from the retrieved context to make questions specific to their experience.
+${jobDesc ? "Also consider this job description context: " + jobDesc.slice(0, 2000) : ""}
+Provide 5-7 targeted questions categorised as Technical, Behavioral, or Situational.
+Include a coaching tip for each question.`;
+
+      await sendStreamingChat(prompt);
+    });
+
+    // ── Chat ──
+    sendBtn.addEventListener("click", () => sendUserMessage());
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendUserMessage();
+      }
+    });
+
+    // Quick actions
+    quickActions.addEventListener("click", (e) => {
+      const btn = e.target.closest(".quick-action");
+      if (!btn) return;
+      const q = btn.dataset.q;
+      if (q) {
+        chatInput.value = q;
+        sendUserMessage();
+      }
+    });
+
+    function sendUserMessage() {
+      const text = chatInput.value.trim();
+      if (!text || state.streaming) return;
+
+      addMessage("user", text);
+      state.history.push({ role: "user", content: text });
+      chatInput.value = "";
+      sendStreamingChat(text);
+    }
+
+    async function sendStreamingChat(message) {
+      state.streaming = true;
+      chatInput.disabled = true;
+      sendBtn.disabled = true;
+
+      const msgEl = addMessage("assistant", "");
+      const loadingEl = document.createElement("div");
+      loadingEl.className = "loading";
+      loadingEl.innerHTML = "<span></span><span></span><span></span>";
+      msgEl.appendChild(loadingEl);
+
+      let fullText = "";
+      let sources = [];
+
+      try {
+        const compact = compactToggle.checked;
+        const res = await fetch("/api/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, history: state.history, compact }),
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = line.slice(6).trim();
+            if (payload === "[DONE]") continue;
+
+            try {
+              const event = JSON.parse(payload);
+              if (event.type === "sources") {
+                sources = event.data;
+              } else if (event.type === "text") {
+                if (loadingEl.parentNode) loadingEl.remove();
+                fullText += event.data;
+                msgEl.textContent = fullText;
+              }
+            } catch (e) { /* skip malformed */ }
+          }
+        }
+      } catch (err) {
+        if (loadingEl.parentNode) loadingEl.remove();
+        msgEl.textContent = "Error: " + err.message;
+        msgEl.style.color = "var(--error)";
+      }
+
+      // Add sources if available
+      if (sources.length > 0) {
+        const srcEl = document.createElement("div");
+        srcEl.className = "sources";
+        srcEl.innerHTML = `
+          <details>
+            <summary>📎 ${sources.length} source(s) used</summary>
+            ${sources.map(s => `<div class="source-item">${esc(s.title)} [${esc(s.category)}] – <span class="source-score">${s.score}</span></div>`).join("")}
+          </details>
+        `;
+        msgEl.appendChild(srcEl);
+      }
+
+      state.history.push({ role: "assistant", content: fullText });
+      state.streaming = false;
+      chatInput.disabled = false;
+      sendBtn.disabled = false;
+      chatInput.focus();
+      chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function addMessage(role, text) {
+      const el = document.createElement("div");
+      el.className = `message ${role}`;
+      el.textContent = text;
+      chatArea.appendChild(el);
+      chatArea.scrollTop = chatArea.scrollHeight;
+      return el;
+    }
+
+    function esc(str) {
+      const el = document.createElement("span");
+      el.textContent = str;
+      return el.innerHTML;
+    }
+  </script>
+</body>
+</html>

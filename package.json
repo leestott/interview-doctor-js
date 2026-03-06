@@ -1,0 +1,41 @@
+{
+  "name": "interview-doctor",
+  "version": "1.0.0",
+  "description": "AI-powered interview prep assistant using Foundry Local, RAG, and SQLite — 100% offline",
+  "type": "module",
+  "scripts": {
+    "ingest": "node src/ingest.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "cli": "node src/cli.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "foundry-local-sdk": "^0.3.0",
+    "multer": "^1.4.5-lts.2",
+    "openai": "^4.77.0",
+    "pdf-parse": "^1.1.1",
+    "sql.js": "^1.11.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leestott/interview-doctor-js.git"
+  },
+  "keywords": [
+    "interview",
+    "ai",
+    "rag",
+    "offline-ai",
+    "foundry-local",
+    "phi-3",
+    "sqlite",
+    "tfidf",
+    "cv",
+    "resume"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

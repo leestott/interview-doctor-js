@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Building an Offline AI Interview Coach with Foundry Local, RAG, and SQLite</title>
+  <meta name="description" content="How to build a 100% offline, AI-powered interview preparation tool using Microsoft Foundry Local, Retrieval-Augmented Generation, and JavaScript.">
+  <meta name="author" content="Lee Stott">
+  <meta property="og:title" content="Building an Offline AI Interview Coach with Foundry Local, RAG, and SQLite">
+  <meta property="og:description" content="A step-by-step guide to building a fully offline RAG application with Foundry Local and JavaScript.">
+  <meta property="og:image" content="https://github.com/leestott/interview-doctor-js/raw/main/screenshots/01-landing-page.png">
+  <meta property="og:type" content="article">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #334155;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --code-bg: #0d1117;
+      --border: #374151;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 17px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 50%, #1a1a2e 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 80px 24px 60px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero .subtitle {
+      font-size: 1.15rem;
+      color: var(--text-dim);
+      max-width: 700px;
+      margin: 0 auto 24px;
+    }
+
+    .hero .badges {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .badge-blue { background: #1d4ed8; color: white; }
+    .badge-green { background: #15803d; color: white; }
+    .badge-purple { background: #7c3aed; color: white; }
+    .badge-orange { background: #c2410c; color: white; }
+
+    .meta {
+      margin-top: 20px;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+    }
+
+    article {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    h3 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin: 32px 0 12px;
+      color: var(--text);
+    }
+
+    p { margin-bottom: 16px; }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    ul, ol {
+      margin: 0 0 16px 24px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    strong { color: #f1f5f9; }
+
+    code {
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.9em;
+      color: var(--accent);
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+      margin: 16px 0 24px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--text);
+    }
+
+    .keyword { color: #ff7b72; }
+    .string { color: #a5d6ff; }
+    .comment { color: #8b949e; }
+    .func { color: #d2a8ff; }
+    .const { color: #79c0ff; }
+
+    img {
+      max-width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin: 24px 0;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .screenshot-caption {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-top: -16px;
+      margin-bottom: 24px;
+      font-style: italic;
+    }
+
+    blockquote {
+      border-left: 3px solid var(--accent);
+      margin: 16px 0;
+      padding: 12px 20px;
+      background: rgba(56, 189, 248, 0.05);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-dim);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px;
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: var(--surface);
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 2px solid var(--accent);
+      font-weight: 600;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tr:hover td { background: rgba(56, 189, 248, 0.03); }
+
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin: 24px 0;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+      font-size: 1.05rem;
+    }
+
+    .arch-diagram {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin: 24px 0;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      white-space: pre;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 48px 0;
+    }
+
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin: 24px 0;
+    }
+
+    .toc h3 { margin-top: 0; color: var(--accent); }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 24px;
+    }
+
+    .toc li { margin-bottom: 4px; }
+
+    footer {
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 600px) {
+      .hero h1 { font-size: 1.75rem; }
+      article { padding: 24px 16px 60px; }
+      pre { padding: 14px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Building an Offline AI Interview Coach with Foundry Local, RAG, and SQLite</h1>
+    <p class="subtitle">How to build a 100% offline, AI-powered interview preparation tool using Microsoft Foundry Local, Retrieval-Augmented Generation, and nothing but JavaScript.</p>
+    <div class="badges">
+      <span class="badge badge-blue">Foundry Local</span>
+      <span class="badge badge-green">100% Offline</span>
+      <span class="badge badge-purple">RAG + TF-IDF</span>
+      <span class="badge badge-orange">JavaScript / Node.js</span>
+    </div>
+    <p class="meta">~8 min read &bull; For AI Engineers &amp; Developers</p>
+  </div>
+
+  <article>
+    <nav class="toc">
+      <h3>Contents</h3>
+      <ol>
+        <li><a href="#intro">Introduction</a></li>
+        <li><a href="#rag">What is RAG and Why Offline?</a></li>
+        <li><a href="#architecture">Architecture Overview</a></li>
+        <li><a href="#foundry">Setting Up Foundry Local</a></li>
+        <li><a href="#pipeline">Building the RAG Pipeline</a></li>
+        <li><a href="#engine">The Chat Engine</a></li>
+        <li><a href="#interfaces">Dual Interfaces: Web &amp; CLI</a></li>
+        <li><a href="#testing">Testing</a></li>
+        <li><a href="#adapting">Adapting for Your Own Use Case</a></li>
+        <li><a href="#lessons">What I Learned</a></li>
+        <li><a href="#start">Getting Started</a></li>
+      </ol>
+    </nav>
+
+    <!-- ── Introduction ── -->
+    <h2 id="intro">Introduction</h2>
+    <p>Imagine preparing for a job interview with an AI assistant that knows your CV inside and out, understands the job you're applying for, and generates tailored questions &mdash; all without ever sending your data to the cloud. That's exactly what <strong>Interview Doctor</strong> does.</p>
+
+    <img src="https://github.com/leestott/interview-doctor-js/raw/main/screenshots/01-landing-page.png" alt="Interview Doctor - Landing Page">
+    <p class="screenshot-caption">Interview Doctor's web UI &mdash; a polished, dark-themed interface running entirely on your local machine.</p>
+
+    <p>In this post, I'll walk you through how I built an interview prep tool as a fully offline JavaScript application using:</p>
+    <ul>
+      <li><strong><a href="https://foundrylocal.ai/">Foundry Local</a></strong> &mdash; Microsoft's on-device AI runtime</li>
+      <li><strong>SQLite</strong> &mdash; for storing document chunks and TF-IDF vectors</li>
+      <li><strong>RAG (Retrieval-Augmented Generation)</strong> &mdash; to ground the AI in your actual documents</li>
+      <li><strong>Express.js</strong> &mdash; for the web server</li>
+      <li><strong>Node.js built-in test runner</strong> &mdash; for testing with zero extra dependencies</li>
+    </ul>
+    <p>No cloud. No API keys. No internet required. Everything runs on your machine.</p>
+
+    <!-- ── RAG ── -->
+    <h2 id="rag">What is RAG and Why Does It Matter?</h2>
+    <p>Retrieval-Augmented Generation (RAG) is a pattern that makes AI models dramatically more useful for domain-specific tasks. Instead of relying solely on what a model learned during training (which can be outdated or generic), RAG:</p>
+    <ol>
+      <li><strong>Retrieves</strong> relevant chunks from your own documents</li>
+      <li><strong>Augments</strong> the model's prompt with those chunks as context</li>
+      <li><strong>Generates</strong> a response grounded in your actual data</li>
+    </ol>
+    <p>For Interview Doctor, this means the AI doesn't just ask generic interview questions &mdash; it asks questions specific to <em>your</em> CV, <em>your</em> experience, and the <em>specific job</em> you're applying for.</p>
+
+    <h3>Why Offline RAG?</h3>
+    <p>Privacy is the obvious benefit &mdash; your CV and job applications never leave your device. But there's more:</p>
+    <ul>
+      <li><strong>No API costs</strong> &mdash; run as many queries as you want</li>
+      <li><strong>No rate limits</strong> &mdash; iterate rapidly during your prep</li>
+      <li><strong>Works anywhere</strong> &mdash; on a plane, in a caf&eacute; with bad Wi-Fi, anywhere</li>
+      <li><strong>Consistent performance</strong> &mdash; no cold starts, no API latency</li>
+    </ul>
+
+    <!-- ── Architecture ── -->
+    <h2 id="architecture">Architecture Overview</h2>
+    <img src="https://github.com/leestott/interview-doctor-js/raw/main/screenshots/architecture.png" alt="Interview Doctor Architecture Diagram">
+    <p class="screenshot-caption">Complete architecture showing all components and data flow.</p>
+
+    <p>The application has two interfaces (CLI and Web) that share the same core engine:</p>
+    <ol>
+      <li><strong>Document Ingestion</strong> &mdash; PDFs and markdown files are chunked and indexed</li>
+      <li><strong>Vector Store</strong> &mdash; SQLite stores chunks with TF-IDF vectors</li>
+      <li><strong>Retrieval</strong> &mdash; queries are matched against stored chunks using cosine similarity</li>
+      <li><strong>Generation</strong> &mdash; relevant chunks are injected into the prompt sent to the local LLM</li>
+    </ol>
+
+    <!-- ── Foundry Local ── -->
+    <h2 id="foundry">Step 1: Setting Up Foundry Local</h2>
+    <p>First, install <a href="https://foundrylocal.ai/">Foundry Local</a>:</p>
+    <pre><code><span class="comment"># Windows</span>
+winget install Microsoft.FoundryLocal
+
+<span class="comment"># macOS</span>
+brew install microsoft/foundrylocal/foundrylocal</code></pre>
+
+    <p>The JavaScript SDK handles everything else &mdash; starting the service, downloading the model, and connecting:</p>
+    <pre><code><span class="keyword">import</span> { <span class="const">FoundryLocalManager</span> } <span class="keyword">from</span> <span class="string">"foundry-local-sdk"</span>;
+<span class="keyword">import</span> { <span class="const">OpenAI</span> } <span class="keyword">from</span> <span class="string">"openai"</span>;
+
+<span class="keyword">const</span> manager = <span class="keyword">new</span> <span class="func">FoundryLocalManager</span>();
+<span class="keyword">const</span> modelInfo = <span class="keyword">await</span> manager.<span class="func">init</span>(<span class="string">"phi-3.5-mini"</span>);
+
+<span class="comment">// Foundry Local exposes an OpenAI-compatible API</span>
+<span class="keyword">const</span> openai = <span class="keyword">new</span> <span class="func">OpenAI</span>({
+  baseURL: manager.endpoint,  <span class="comment">// Dynamic port, discovered by SDK</span>
+  apiKey: manager.apiKey,
+});</code></pre>
+
+    <div class="callout">
+      <p class="callout-title">&#9888;&#65039; Key Insight</p>
+      <p>Foundry Local uses a <strong>dynamic port</strong> &mdash; never hardcode <code>localhost:5272</code>. Always use <code>manager.endpoint</code> which is discovered by the SDK at runtime.</p>
+    </div>
+
+    <!-- ── RAG Pipeline ── -->
+    <h2 id="pipeline">Step 2: Building the RAG Pipeline</h2>
+
+    <h3>Document Chunking</h3>
+    <p>Documents are split into overlapping chunks of ~200 tokens. The overlap ensures important context isn't lost at chunk boundaries:</p>
+    <pre><code><span class="keyword">export function</span> <span class="func">chunkText</span>(text, maxTokens = <span class="const">200</span>, overlapTokens = <span class="const">25</span>) {
+  <span class="keyword">const</span> words = text.<span class="func">split</span>(<span class="const">/\s+/</span>).<span class="func">filter</span>(Boolean);
+  <span class="keyword">if</span> (words.length &lt;= maxTokens) <span class="keyword">return</span> [text.<span class="func">trim</span>()];
+
+  <span class="keyword">const</span> chunks = [];
+  <span class="keyword">let</span> start = <span class="const">0</span>;
+  <span class="keyword">while</span> (start &lt; words.length) {
+    <span class="keyword">const</span> end = Math.<span class="func">min</span>(start + maxTokens, words.length);
+    chunks.<span class="func">push</span>(words.<span class="func">slice</span>(start, end).<span class="func">join</span>(<span class="string">" "</span>));
+    <span class="keyword">if</span> (end &gt;= words.length) <span class="keyword">break</span>;
+    start = end - overlapTokens;
+  }
+  <span class="keyword">return</span> chunks;
+}</code></pre>
+
+    <p><strong>Why 200 tokens with 25-token overlap?</strong> Small chunks keep retrieved context compact for the model's limited context window. Overlap prevents information loss at boundaries. And it's all pure string operations &mdash; no dependencies needed.</p>
+
+    <h3>TF-IDF Vectors</h3>
+    <p>Instead of using a separate embedding model (which would consume precious memory alongside the LLM), we use TF-IDF &mdash; a classic information retrieval technique:</p>
+    <pre><code><span class="keyword">export function</span> <span class="func">termFrequency</span>(text) {
+  <span class="keyword">const</span> tf = <span class="keyword">new</span> <span class="func">Map</span>();
+  <span class="keyword">const</span> tokens = text
+    .<span class="func">toLowerCase</span>()
+    .<span class="func">replace</span>(<span class="const">/[^a-z0-9\-']/g</span>, <span class="string">" "</span>)
+    .<span class="func">split</span>(<span class="const">/\s+/</span>)
+    .<span class="func">filter</span>((t) =&gt; t.length &gt; <span class="const">1</span>);
+  <span class="keyword">for</span> (<span class="keyword">const</span> t <span class="keyword">of</span> tokens) {
+    tf.<span class="func">set</span>(t, (tf.<span class="func">get</span>(t) || <span class="const">0</span>) + <span class="const">1</span>);
+  }
+  <span class="keyword">return</span> tf;
+}
+
+<span class="keyword">export function</span> <span class="func">cosineSimilarity</span>(a, b) {
+  <span class="keyword">let</span> dot = <span class="const">0</span>, normA = <span class="const">0</span>, normB = <span class="const">0</span>;
+  <span class="keyword">for</span> (<span class="keyword">const</span> [term, freq] <span class="keyword">of</span> a) {
+    normA += freq * freq;
+    <span class="keyword">if</span> (b.<span class="func">has</span>(term)) dot += freq * b.<span class="func">get</span>(term);
+  }
+  <span class="keyword">for</span> (<span class="keyword">const</span> [, freq] <span class="keyword">of</span> b) normB += freq * freq;
+  <span class="keyword">if</span> (normA === <span class="const">0</span> || normB === <span class="const">0</span>) <span class="keyword">return</span> <span class="const">0</span>;
+  <span class="keyword">return</span> dot / (Math.<span class="func">sqrt</span>(normA) * Math.<span class="func">sqrt</span>(normB));
+}</code></pre>
+
+    <p>Each document chunk becomes a sparse vector of word frequencies. At query time, we compute cosine similarity between the query vector and all stored chunk vectors to find the most relevant matches.</p>
+
+    <h3>SQLite as a Vector Store</h3>
+    <p>Chunks and their TF-IDF vectors are stored in SQLite using <code>sql.js</code> (pure JavaScript &mdash; no native compilation needed):</p>
+    <pre><code><span class="keyword">export class</span> <span class="const">VectorStore</span> {
+  <span class="comment">// Created via: const store = await VectorStore.create(dbPath)</span>
+
+  <span class="func">insert</span>(docId, title, category, chunkIndex, content) {
+    <span class="keyword">const</span> tf = <span class="func">termFrequency</span>(content);
+    <span class="keyword">const</span> tfJson = JSON.<span class="func">stringify</span>([...tf]);
+    <span class="keyword">this</span>.db.<span class="func">run</span>(
+      <span class="string">"INSERT INTO chunks (...) VALUES (?, ?, ?, ?, ?, ?)"</span>,
+      [docId, title, category, chunkIndex, content, tfJson]
+    );
+    <span class="keyword">this</span>.<span class="func">save</span>();
+  }
+
+  <span class="func">search</span>(query, topK = <span class="const">5</span>) {
+    <span class="keyword">const</span> queryTf = <span class="func">termFrequency</span>(query);
+    <span class="comment">// Score each chunk by cosine similarity, return top-K</span>
+  }
+}</code></pre>
+
+    <div class="callout">
+      <p class="callout-title">&#128161; Why SQLite for Vectors?</p>
+      <p>For a CV plus a few job descriptions (dozens of chunks), brute-force cosine similarity over SQLite rows is near-instant (~1ms). No need for Pinecone, Qdrant, or Chroma &mdash; just a single <code>.db</code> file on disk.</p>
+    </div>
+
+    <!-- ── Chat Engine ── -->
+    <h2 id="engine">Step 3: The RAG Chat Engine</h2>
+    <p>The chat engine ties retrieval and generation together:</p>
+    <pre><code><span class="keyword">async</span> *<span class="func">queryStream</span>(userMessage, history = []) {
+  <span class="comment">// 1. Retrieve relevant CV/JD chunks</span>
+  <span class="keyword">const</span> chunks = <span class="keyword">this</span>.<span class="func">retrieve</span>(userMessage);
+  <span class="keyword">const</span> context = <span class="keyword">this</span>.<span class="func">_buildContext</span>(chunks);
+
+  <span class="comment">// 2. Build the prompt with retrieved context</span>
+  <span class="keyword">const</span> messages = [
+    { role: <span class="string">"system"</span>, content: SYSTEM_PROMPT },
+    { role: <span class="string">"system"</span>, content: <span class="string">`Retrieved context:\n\n${context}`</span> },
+    ...history,
+    { role: <span class="string">"user"</span>, content: userMessage },
+  ];
+
+  <span class="comment">// 3. Stream from the local model</span>
+  <span class="keyword">const</span> stream = <span class="keyword">await this</span>.openai.chat.completions.<span class="func">create</span>({
+    model: <span class="keyword">this</span>.modelId,
+    messages,
+    temperature: <span class="const">0.3</span>,
+    stream: <span class="const">true</span>,
+  });
+
+  <span class="comment">// 4. Yield chunks as they arrive</span>
+  <span class="keyword">for await</span> (<span class="keyword">const</span> chunk <span class="keyword">of</span> stream) {
+    <span class="keyword">const</span> content = chunk.choices[<span class="const">0</span>]?.delta?.content;
+    <span class="keyword">if</span> (content) <span class="keyword">yield</span> { type: <span class="string">"text"</span>, data: content };
+  }
+}</code></pre>
+
+    <p>The flow is straightforward: vectorize the query, retrieve with cosine similarity, build a prompt with context, and stream from the local LLM. The <code>temperature: 0.3</code> keeps responses focused &mdash; important for interview preparation where consistency matters.</p>
+
+    <!-- ── Interfaces ── -->
+    <h2 id="interfaces">Step 4: Dual Interfaces &mdash; Web &amp; CLI</h2>
+
+    <h3>Web UI</h3>
+    <p>The web frontend is a <strong>single HTML file</strong> with inline CSS and JavaScript &mdash; no build step, no framework, no React or Vue. It communicates with the Express backend via REST and SSE:</p>
+    <ul>
+      <li>File upload via <code>multipart/form-data</code></li>
+      <li>Streaming chat via Server-Sent Events (SSE)</li>
+      <li>Quick-action buttons for common follow-up queries (coaching tips, gap analysis, mock interview)</li>
+    </ul>
+
+    <img src="https://github.com/leestott/interview-doctor-js/raw/main/screenshots/02-form-filled.png" alt="Interview Doctor - Form filled with job details">
+    <p class="screenshot-caption">The setup form with job title, seniority level, and a pasted job description &mdash; ready to generate tailored interview questions.</p>
+
+    <h3>CLI</h3>
+    <p>The CLI provides the same experience in the terminal with ANSI-coloured output:</p>
+    <pre><code>npm run cli</code></pre>
+    <p>It walks you through uploading your CV, entering the job details, and then generates streaming questions. Follow-up questions work interactively. Both interfaces share the same <code>ChatEngine</code> class &mdash; they're thin layers over identical logic.</p>
+
+    <h3>Edge Mode</h3>
+    <p>For constrained devices, toggle Edge mode to use a compact system prompt that fits within smaller context windows:</p>
+
+    <img src="https://github.com/leestott/interview-doctor-js/raw/main/screenshots/03-edge-mode.png" alt="Interview Doctor - Edge Mode enabled">
+    <p class="screenshot-caption">Edge mode activated &mdash; uses a minimal prompt for devices with limited resources.</p>
+
+    <!-- ── Testing ── -->
+    <h2 id="testing">Step 5: Testing</h2>
+    <p>Tests use the Node.js built-in test runner &mdash; no Jest, no Mocha, no extra dependencies:</p>
+    <pre><code><span class="keyword">import</span> { describe, it } <span class="keyword">from</span> <span class="string">"node:test"</span>;
+<span class="keyword">import</span> assert <span class="keyword">from</span> <span class="string">"node:assert/strict"</span>;
+
+<span class="func">describe</span>(<span class="string">"chunkText"</span>, () =&gt; {
+  <span class="func">it</span>(<span class="string">"returns single chunk for short text"</span>, () =&gt; {
+    <span class="keyword">const</span> chunks = <span class="func">chunkText</span>(<span class="string">"short text"</span>, <span class="const">200</span>, <span class="const">25</span>);
+    assert.<span class="func">equal</span>(chunks.length, <span class="const">1</span>);
+  });
+
+  <span class="func">it</span>(<span class="string">"maintains overlap between chunks"</span>, () =&gt; {
+    <span class="comment">// Verifies overlapping tokens between consecutive chunks</span>
+  });
+});</code></pre>
+    <pre><code>npm test</code></pre>
+    <p>Tests cover the chunker, vector store, config, prompts, and server API contract &mdash; all without needing Foundry Local running.</p>
+
+    <!-- ── Adapting ── -->
+    <h2 id="adapting">Adapting for Your Own Use Case</h2>
+    <p>Interview Doctor is a <strong>pattern</strong>, not just a product. You can adapt it for any domain:</p>
+    <table>
+      <thead>
+        <tr><th>What to Change</th><th>How</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Domain documents</strong></td><td>Replace files in <code>docs/</code> with your content</td></tr>
+        <tr><td><strong>System prompt</strong></td><td>Edit <code>src/prompts.js</code></td></tr>
+        <tr><td><strong>Chunk sizes</strong></td><td>Adjust <code>config.chunkSize</code> and <code>config.chunkOverlap</code></td></tr>
+        <tr><td><strong>Model</strong></td><td>Change <code>config.model</code> &mdash; run <code>foundry model list</code></td></tr>
+        <tr><td><strong>UI</strong></td><td>Modify <code>public/index.html</code> &mdash; it's a single file</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Ideas for Adaptation</h3>
+    <ul>
+      <li><strong>Customer support bot</strong> &mdash; ingest your product docs and FAQs</li>
+      <li><strong>Code review assistant</strong> &mdash; ingest coding standards and best practices</li>
+      <li><strong>Study guide</strong> &mdash; ingest textbooks and lecture notes</li>
+      <li><strong>Compliance checker</strong> &mdash; ingest regulatory documents</li>
+      <li><strong>Onboarding assistant</strong> &mdash; ingest company handbooks and processes</li>
+    </ul>
+
+    <!-- ── Lessons ── -->
+    <h2 id="lessons">What I Learned</h2>
+    <ol>
+      <li><strong>Offline AI is production-ready.</strong> Foundry Local + small models like Phi-3.5 Mini are genuinely useful for focused tasks.</li>
+      <li><strong>You don't need vector databases for small collections.</strong> SQLite + TF-IDF is fast, simple, and has zero infrastructure overhead.</li>
+      <li><strong>RAG quality depends on chunking.</strong> Getting chunk sizes right for your use case is more impactful than the retrieval algorithm.</li>
+      <li><strong>The OpenAI-compatible API is a game-changer.</strong> Switching from cloud to local was mostly just changing the <code>baseURL</code>.</li>
+      <li><strong>Dual interfaces are easy when you share the engine.</strong> The CLI and Web UI are thin layers over the same <code>ChatEngine</code> class.</li>
+    </ol>
+
+    <div class="callout">
+      <p class="callout-title">&#9889; Performance Notes</p>
+      <p>On a typical laptop (no GPU): ingestion takes under 1 second for ~20 documents, retrieval is ~1ms, and the first LLM token arrives in 2-5 seconds. Foundry Local automatically selects the best model variant for your hardware (CUDA GPU, NPU, or CPU).</p>
+    </div>
+
+    <!-- ── Getting Started ── -->
+    <h2 id="start">Getting Started</h2>
+    <pre><code>git clone https://github.com/leestott/interview-doctor-js.git
+cd interview-doctor-js
+npm install
+npm run ingest
+npm start      <span class="comment"># Web UI at http://127.0.0.1:3000</span>
+<span class="comment"># or</span>
+npm run cli    <span class="comment"># Interactive terminal</span></code></pre>
+
+    <p>The full source code is on <a href="https://github.com/leestott/interview-doctor-js">GitHub</a>. Star it, fork it, adapt it &mdash; and good luck with your interviews!</p>
+
+    <hr>
+
+    <h2>Resources</h2>
+    <ul>
+      <li><a href="https://foundrylocal.ai/">Foundry Local</a> &mdash; Microsoft's on-device AI runtime</li>
+      <li><a href="https://www.npmjs.com/package/foundry-local-sdk">Foundry Local SDK (npm)</a> &mdash; JavaScript SDK</li>
+      <li><a href="https://github.com/microsoft/Foundry-Local">Foundry Local GitHub</a> &mdash; Source, samples, and documentation</li>
+      <li><a href="https://github.com/leestott/local-rag">Local RAG Reference</a> &mdash; Reference RAG implementation</li>
+      <li><a href="https://github.com/leestott/interview-doctor-js">Interview Doctor (JavaScript)</a> &mdash; This project's source code</li>
+    </ul>
+  </article>
+
+  <footer>
+    <p>Built with <a href="https://foundrylocal.ai/">Foundry Local</a> &bull; <a href="https://github.com/leestott/interview-doctor-js">View on GitHub</a></p>
+  </footer>
+</body>
+</html>

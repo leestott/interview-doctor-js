@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Database
+data/rag.db
+*.db
+
+# Uploads (user-submitted files)
+uploads/*
+!uploads/.gitkeep
+
+# Environment
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / Editor
+.vscode/
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Playwright MCP
+.playwright-mcp/
+playwright-report/
+test-results/
+
+# Excalidraw
+*.excalidraw
+
+# Logs
+*.log
+npm-debug.log*
+
+# Build artifacts
+dist/
+*.tgz
