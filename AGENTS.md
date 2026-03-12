@@ -12,12 +12,11 @@ Interview Doctor is an offline, AI-powered interview preparation assistant built
 
 ## Technology Stack
 
-- **Runtime**: Node.js ≥ 20 (ES modules)
-- **AI**: Foundry Local via `foundry-local-sdk` + `openai` npm package (OpenAI-compatible local API)
-- **Database**: SQLite via `sql.js` — pure JavaScript, no native compilation (TF-IDF vectors for RAG retrieval)
+- **Runtime**: Node.js >= 20 (ES modules)
+- **AI**: Foundry Local via `foundry-local-sdk` – native `ChatClient` for inference (no OpenAI shim)
+- **Database**: SQLite via `sql.js` – pure JavaScript, no native compilation (TF-IDF vectors for RAG retrieval)
 - **PDF**: `pdf-parse` for offline text extraction
 - **Web**: Express.js server + single-file HTML frontend (no build step, no framework)
-- **CLI**: Node.js readline interface with ANSI colors
 - **Tests**: Node.js built-in test runner (`node:test` + `node:assert/strict`)
 
 ## Architecture
@@ -31,7 +30,6 @@ src/
 ├── chatEngine.js   → RAG orchestration + Foundry Local LLM integration
 ├── prompts.js      → System prompts (full + compact variants)
 ├── server.js       → Express web server + REST/SSE API
-├── cli.js          → Interactive CLI interface
 └── ingest.js       → Document ingestion script
 ```
 
@@ -51,23 +49,24 @@ src/
 ### Foundry Local Integration
 ```javascript
 import { FoundryLocalManager } from "foundry-local-sdk";
-import { OpenAI } from "openai";
 
-const manager = new FoundryLocalManager();
-const modelInfo = await manager.init("phi-3.5-mini");
+const manager = FoundryLocalManager.create({ appName: "interview-doctor" });
+const model = await manager.catalog.getModel("phi-3.5-mini");
 
-// IMPORTANT: Use dynamic port from manager.endpoint, never hardcode
-const openai = new OpenAI({
-  baseURL: manager.endpoint,
-  apiKey: manager.apiKey,
-});
+// Download if not already cached
+if (!model.isCached) {
+  await model.download((progress) => console.log(`${Math.round(progress)}%`));
+}
+
+await model.load();
+const chatClient = model.createChatClient();
 ```
 
 ### RAG Flow
 1. User query → `termFrequency()` → TF-IDF vector
 2. Cosine similarity against all chunks in SQLite → top-K results
 3. Build prompt: system prompt + retrieved context + user question
-4. Send to Foundry Local via OpenAI-compatible API
+4. Send to Foundry Local via native `ChatClient`
 5. Stream response back to user
 
 ### Document Ingestion
@@ -77,14 +76,14 @@ const openai = new OpenAI({
 
 ## Important Rules
 
-1. **Stay offline** — never add features requiring internet connectivity
-2. **Never hardcode Foundry Local port** — always use `manager.endpoint`
-3. **Use parameterized SQL** — never concatenate user input into queries
-4. **Validate file paths** — ensure uploads/reads stay within allowed directories
-5. **Keep the frontend framework-free** — single HTML file, inline CSS/JS
-6. **Tests use `node:test`** — no external test framework dependencies
-7. **Chunk sizes matter** — changes to `config.chunkSize` affect retrieval quality
-8. **Temperature stays low** (0.3) — interview prep needs focused, consistent responses
+1. **Stay offline** – never add features requiring internet connectivity
+2. **Use the native ChatClient** – do not add the `openai` npm package; the SDK handles communication directly
+3. **Use parameterised SQL** – never concatenate user input into queries
+4. **Validate file paths** – ensure uploads/reads stay within allowed directories
+5. **Keep the frontend framework-free** – single HTML file, inline CSS/JS
+6. **Tests use `node:test`** – no external test framework dependencies
+7. **Chunk sizes matter** – changes to `config.chunkSize` affect retrieval quality
+8. **Temperature stays low** (0.3) – interview prep needs focused, consistent responses
 
 ## Running the Project
 
@@ -93,7 +92,6 @@ npm install              # Install dependencies
 npm run ingest           # Index documents in docs/ into SQLite
 npm run ingest -- cv.pdf # Also ingest a specific PDF
 npm start                # Start web server on http://127.0.0.1:3000
-npm run cli              # Launch interactive CLI
 npm run dev              # Start with auto-restart (development)
 npm test                 # Run unit tests
 ```
@@ -107,6 +105,7 @@ npm test                 # Run unit tests
 | POST | /api/upload | Upload file (multipart/form-data, field: `file`) |
 | GET | /api/docs | List indexed documents |
 | GET | /api/health | Health check |
+| GET | /api/init-status | SSE stream of model loading progress |
 
 ## Testing Guidelines
 

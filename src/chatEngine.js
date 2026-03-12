@@ -1,9 +1,8 @@
 /**
  * Foundry Local chat engine with RAG.
- * Connects to the local Foundry service (dynamic port),
+ * Uses the native ChatClient from foundry-local-sdk (v0.9+),
  * performs RAG retrieval from SQLite, and generates interview prep responses.
  */
-import { OpenAI } from "openai";
 import { FoundryLocalManager } from "foundry-local-sdk";
 import { VectorStore } from "./vectorStore.js";
 import { config } from "./config.js";
@@ -11,33 +10,48 @@ import { SYSTEM_PROMPT, SYSTEM_PROMPT_COMPACT } from "./prompts.js";
 
 export class ChatEngine {
   constructor() {
-    this.openai = null;
+    this.chatClient = null;
     this.modelId = null;
     this.store = null;
     this.compactMode = false;
   }
 
   /**
-   * Initialize the engine: start Foundry Local, load model, open vector store.
+   * Initialise the engine: discover model, download if needed, load, and open vector store.
+   * @param {function} [progressCallback] - optional callback receiving { message, percent }
    */
-  async init() {
-    console.log("[ChatEngine] Initializing Foundry Local...");
+  async init(progressCallback) {
+    const report = (message, percent) => {
+      if (progressCallback) progressCallback({ message, percent });
+      console.log(`[ChatEngine] ${message}`);
+    };
 
-    const manager = new FoundryLocalManager();
-    const modelInfo = await manager.init(config.model);
-    this.modelId = modelInfo.id;
+    report("Initialising Foundry Local...", 0);
+    const manager = FoundryLocalManager.create({ appName: "interview-doctor" });
 
-    console.log(`[ChatEngine] Model loaded: ${this.modelId}`);
-    console.log(`[ChatEngine] Endpoint: ${manager.endpoint}`);
+    report("Discovering models...", 10);
+    const model = await manager.catalog.getModel(config.model);
+    this.modelId = model.id;
+    console.log(`[ChatEngine] Selected model: ${this.modelId}`);
 
-    this.openai = new OpenAI({
-      baseURL: manager.endpoint,
-      apiKey: manager.apiKey,
-    });
+    if (!model.isCached) {
+      report("Downloading model (this may take a few minutes)...", 15);
+      await model.download((pct) => {
+        report(`Downloading model: ${Math.round(pct)}%`, 15 + Math.round(pct * 0.55));
+      });
+    }
 
+    report("Loading model into memory...", 70);
+    await model.load();
+
+    report("Creating chat client...", 85);
+    this.chatClient = model.createChatClient();
+    this.chatClient.settings.temperature = 0.3;
+
+    report("Opening vector store...", 90);
     this.store = await VectorStore.create(config.dbPath);
     const count = this.store.count();
-    console.log(`[ChatEngine] Vector store ready: ${count} chunks indexed.`);
+    report(`Ready \u2014 ${count} chunks indexed.`, 100);
 
     if (count === 0) {
       console.warn("[ChatEngine] WARNING: No documents ingested. Upload a CV or run 'npm run ingest' first.");
@@ -74,87 +88,66 @@ export class ChatEngine {
       .join("\n\n");
   }
 
-  /**
-   * Generate a response for a user query (non-streaming).
-   */
-  async query(userMessage, history = []) {
+  /** Build the message array for a query (shared by streaming and non-streaming). */
+  _buildMessages(userMessage, history) {
     const chunks = this.retrieve(userMessage);
     const context = this._buildContext(chunks);
-
     const systemPrompt = this.compactMode ? SYSTEM_PROMPT_COMPACT : SYSTEM_PROMPT;
+
     const messages = [
       { role: "system", content: systemPrompt },
-      {
-        role: "system",
-        content: `Retrieved context from uploaded documents:\n\n${context}`,
-      },
+      { role: "system", content: `Retrieved context from uploaded documents:\n\n${context}` },
       ...history,
       { role: "user", content: userMessage },
     ];
 
-    const response = await this.openai.chat.completions.create({
-      model: this.modelId,
-      messages,
-      temperature: 0.3,
-      max_tokens: this.compactMode ? 512 : 1024,
-    });
+    return { messages, chunks };
+  }
+
+  /** Format chunk metadata as source objects. */
+  _formatSources(chunks) {
+    return chunks.map((c) => ({
+      title: c.title,
+      category: c.category,
+      docId: c.doc_id,
+      score: Math.round(c.score * 100) / 100,
+    }));
+  }
+
+  /**
+   * Generate a response for a user query (non-streaming).
+   */
+  async query(userMessage, history = []) {
+    const { messages, chunks } = this._buildMessages(userMessage, history);
+    this.chatClient.settings.maxTokens = this.compactMode ? 512 : 1024;
+
+    const response = await this.chatClient.completeChat(messages);
 
     return {
       text: response.choices[0].message.content,
-      sources: chunks.map((c) => ({
-        title: c.title,
-        category: c.category,
-        docId: c.doc_id,
-        score: Math.round(c.score * 100) / 100,
-      })),
+      sources: this._formatSources(chunks),
     };
   }
 
   /**
    * Generate a streaming response for a user query.
-   * Returns an async iterable of event chunks.
+   * Calls onChunk({ type, data }) for each piece of output.
+   * Returns a promise that resolves when streaming is complete.
    */
-  async *queryStream(userMessage, history = []) {
-    const chunks = this.retrieve(userMessage);
-    const context = this._buildContext(chunks);
+  async queryStream(userMessage, history = [], onChunk) {
+    const { messages, chunks } = this._buildMessages(userMessage, history);
 
-    const systemPrompt = this.compactMode ? SYSTEM_PROMPT_COMPACT : SYSTEM_PROMPT;
-    const messages = [
-      { role: "system", content: systemPrompt },
-      {
-        role: "system",
-        content: `Retrieved context from uploaded documents:\n\n${context}`,
-      },
-      ...history,
-      { role: "user", content: userMessage },
-    ];
+    // Emit sources metadata first
+    onChunk({ type: "sources", data: this._formatSources(chunks) });
 
-    const stream = await this.openai.chat.completions.create({
-      model: this.modelId,
-      messages,
-      temperature: 0.3,
-      max_tokens: this.compactMode ? 512 : 1024,
-      stream: true,
-    });
+    this.chatClient.settings.maxTokens = this.compactMode ? 512 : 1024;
 
-    // Yield sources metadata first
-    yield {
-      type: "sources",
-      data: chunks.map((c) => ({
-        title: c.title,
-        category: c.category,
-        docId: c.doc_id,
-        score: Math.round(c.score * 100) / 100,
-      })),
-    };
-
-    // Yield text chunks
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
+    await this.chatClient.completeStreamingChat(messages, (chunk) => {
+      const content = chunk.choices?.[0]?.delta?.content;
       if (content) {
-        yield { type: "text", data: content };
+        onChunk({ type: "text", data: content });
       }
-    }
+    });
   }
 
   close() {

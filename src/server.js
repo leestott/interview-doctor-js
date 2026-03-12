@@ -1,7 +1,7 @@
 /**
- * Express server – Interview Doctor Web Application.
+ * Express server for Interview Doctor Web Application.
  * Serves the web UI and provides API endpoints for chat, document upload, and management.
- * Fully offline, connects to Foundry Local on dynamic port.
+ * Fully offline, connects to Foundry Local via the native SDK.
  */
 import express from "express";
 import path from "path";
@@ -52,9 +52,50 @@ const upload = multer({
 // ── Chat engine instance ──
 const engine = new ChatEngine();
 
+// ── Init progress tracking ──
+let initStatus = { message: "Starting...", percent: 0, ready: false };
+const initListeners = new Set();
+
+function broadcastInitStatus(status) {
+  initStatus = { ...status, ready: status.percent >= 100 };
+  for (const listener of initListeners) {
+    listener(initStatus);
+  }
+}
+
+// ── API: Initialisation status (SSE) ──
+app.get("/api/init-status", (_req, res) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  // Send current status immediately
+  res.write(`data: ${JSON.stringify(initStatus)}\n\n`);
+
+  if (initStatus.ready) {
+    res.end();
+    return;
+  }
+
+  const listener = (status) => {
+    res.write(`data: ${JSON.stringify(status)}\n\n`);
+    if (status.ready) {
+      initListeners.delete(listener);
+      res.end();
+    }
+  };
+  initListeners.add(listener);
+
+  _req.on("close", () => initListeners.delete(listener));
+});
+
 // ── API: Chat (non-streaming) ──
 app.post("/api/chat", async (req, res) => {
   try {
+    if (!initStatus.ready) {
+      return res.status(503).json({ error: "Model is still loading, please wait" });
+    }
+
     const { message, history, compact } = req.body;
     if (!message || typeof message !== "string") {
       return res.status(400).json({ error: "message is required" });
@@ -76,6 +117,10 @@ app.post("/api/chat", async (req, res) => {
 // ── API: Chat (streaming via SSE) ──
 app.post("/api/chat/stream", async (req, res) => {
   try {
+    if (!initStatus.ready) {
+      return res.status(503).json({ error: "Model is still loading, please wait" });
+    }
+
     const { message, history, compact } = req.body;
     if (!message || typeof message !== "string") {
       return res.status(400).json({ error: "message is required" });
@@ -87,14 +132,13 @@ app.post("/api/chat/stream", async (req, res) => {
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
 
-    const stream = engine.queryStream(
+    await engine.queryStream(
       message,
-      Array.isArray(history) ? history : []
+      Array.isArray(history) ? history : [],
+      (chunk) => {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
     );
-
-    for await (const chunk of stream) {
-      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
-    }
 
     res.write("data: [DONE]\n\n");
     res.end();
@@ -196,13 +240,15 @@ app.get("*", (_req, res) => {
 // ── Start server ──
 async function start() {
   console.log("\n  🩺 Interview Doctor – AI Interview Prep Assistant\n");
-  console.log("  Initializing...\n");
-
-  await engine.init();
+  console.log("  Initialising...\n");
 
   app.listen(config.port, config.host, () => {
     console.log(`\n  [Server] Running at http://${config.host}:${config.port}`);
     console.log("  [Server] Fully offline – no outbound connections.\n");
+  });
+
+  await engine.init((status) => {
+    broadcastInitStatus(status);
   });
 }
 

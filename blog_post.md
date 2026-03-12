@@ -6,15 +6,15 @@
 
 ## Introduction
 
-Imagine preparing for a job interview with an AI assistant that knows your CV inside and out, understands the job you're applying for, and generates tailored questions — all without ever sending your data to the cloud. That's exactly what **Interview Doctor** does.
+Imagine preparing for a job interview with an AI assistant that knows your CV inside and out, understands the job you're applying for, and generates tailored questions – all without ever sending your data to the cloud. That is exactly what **Interview Doctor** does.
 
-In this post, I'll walk you through how I rebuilt an interview prep tool (originally built with Go and the GitHub Copilot SDK) as a fully offline JavaScript application using:
+In this post, I will walk you through how I rebuilt an interview prep tool (originally built with Go and the GitHub Copilot SDK) as a fully offline JavaScript application using:
 
-- **[Foundry Local](https://foundrylocal.ai/)** — Microsoft's on-device AI runtime
-- **SQLite** — for storing document chunks and TF-IDF vectors
-- **RAG (Retrieval-Augmented Generation)** — to ground the AI in your actual documents
-- **Express.js** — for the web server
-- **Node.js built-in test runner** — for testing
+- **[Foundry Local](https://foundrylocal.ai/)** – Microsoft's on-device AI runtime
+- **SQLite** – for storing document chunks and TF-IDF vectors
+- **RAG (Retrieval-Augmented Generation)** – to ground the AI in your actual documents
+- **Express.js** – for the web server
+- **Node.js built-in test runner** – for testing
 
 No cloud. No API keys. No internet required. Everything runs on your machine.
 
@@ -22,43 +22,43 @@ No cloud. No API keys. No internet required. Everything runs on your machine.
 
 ## What is RAG and Why Does It Matter?
 
-Retrieval-Augmented Generation (RAG) is a pattern that makes AI models dramatically more useful for domain-specific tasks. Instead of relying solely on what a model learned during training (which can be outdated or generic), RAG:
+Retrieval-Augmented Generation (RAG) is a pattern that makes AI models dramatically more useful for domain-specific tasks. Instead of relying solely on what a model learnt during training (which can be outdated or generic), RAG:
 
 1. **Retrieves** relevant chunks from your own documents
 2. **Augments** the model's prompt with those chunks as context
 3. **Generates** a response grounded in your actual data
 
-For Interview Doctor, this means the AI doesn't just ask generic interview questions — it asks questions specific to *your* CV, *your* experience, and the *specific job* you're applying for.
+For Interview Doctor, this means the AI does not just ask generic interview questions – it asks questions specific to *your* CV, *your* experience, and the *specific job* you are applying for.
 
 ### Why Offline RAG?
 
-Privacy is the obvious benefit — your CV and job applications never leave your device. But there's more:
+Privacy is the obvious benefit – your CV and job applications never leave your device. But there is more:
 
-- **No API costs** — run as many queries as you want
-- **No rate limits** — iterate rapidly during your prep
-- **Works anywhere** — on a plane, in a café with bad Wi-Fi, anywhere
-- **Consistent performance** — no cold starts, no API latency
+- **No API costs** – run as many queries as you want
+- **No rate limits** – iterate rapidly during your prep
+- **Works anywhere** – on a plane, in a café with poor Wi-Fi, anywhere
+- **Consistent performance** – no cold starts, no API latency
 
 ---
 
 ## Architecture Overview
 
 ```
-User (CLI or Web) → Express/CLI → Chat Engine
-                                      │
-                          ┌───────────┤
-                          ▼           ▼
-                    SQLite RAG    Foundry Local
-                    (TF-IDF +    (Phi-3.5 Mini
-                     Cosine)      OpenAI API)
+User (Web UI) → Express → Chat Engine
+                               │
+                   ┌───────────┤
+                   ▼           ▼
+             SQLite RAG    Foundry Local
+             (TF-IDF +    (Phi-3.5 Mini
+              Cosine)      native ChatClient)
 ```
 
-The application has two interfaces (CLI and Web) that share the same core engine:
+The application provides a web interface built on a shared core engine:
 
-1. **Document Ingestion** — PDFs and markdown files are chunked and indexed
-2. **Vector Store** — SQLite stores chunks with TF-IDF vectors
-3. **Retrieval** — queries are matched against stored chunks using cosine similarity
-4. **Generation** — relevant chunks are injected into the prompt sent to the local LLM
+1. **Document Ingestion** – PDFs and markdown files are chunked and indexed
+2. **Vector Store** – SQLite stores chunks with TF-IDF vectors
+3. **Retrieval** – queries are matched against stored chunks using cosine similarity
+4. **Generation** – relevant chunks are injected into the prompt sent to the local LLM
 
 ---
 
@@ -74,23 +74,24 @@ winget install Microsoft.FoundryLocal
 brew install microsoft/foundrylocal/foundrylocal
 ```
 
-The JavaScript SDK handles everything else — starting the service, downloading the model, and connecting:
+The JavaScript SDK handles everything else – discovering the model, downloading it if needed, and creating a native chat client:
 
 ```javascript
 import { FoundryLocalManager } from "foundry-local-sdk";
-import { OpenAI } from "openai";
 
-const manager = new FoundryLocalManager();
-const modelInfo = await manager.init("phi-3.5-mini");
+const manager = FoundryLocalManager.create({ appName: "interview-doctor" });
+const model = await manager.catalog.getModel("phi-3.5-mini");
 
-// Foundry Local exposes an OpenAI-compatible API
-const openai = new OpenAI({
-  baseURL: manager.endpoint,  // Dynamic port, discovered by SDK
-  apiKey: manager.apiKey,
-});
+// Download if not already cached
+if (!model.isCached) {
+  await model.download((progress) => console.log(`${Math.round(progress)}%`));
+}
+
+await model.load();
+const chatClient = model.createChatClient();
 ```
 
-Key insight: Foundry Local uses a **dynamic port** — never hardcode `localhost:5272`. Always use `manager.endpoint`.
+Key insight: The SDK's native `ChatClient` communicates directly with the Foundry Local runtime – no HTTP overhead, no web service needed.
 
 ---
 
@@ -98,7 +99,7 @@ Key insight: Foundry Local uses a **dynamic port** — never hardcode `localhost
 
 ### Document Chunking
 
-Documents are split into overlapping chunks of ~200 tokens:
+Documents are split into overlapping chunks of approximately 200 tokens:
 
 ```javascript
 export function chunkText(text, maxTokens = 200, overlapTokens = 25) {
@@ -119,12 +120,12 @@ export function chunkText(text, maxTokens = 200, overlapTokens = 25) {
 
 **Why 200 tokens with 25-token overlap?**
 - Small chunks keep retrieved context compact for the model's limited context window
-- Overlap ensures we don't lose information at chunk boundaries
-- No dependencies needed — just string operations
+- Overlap ensures we do not lose information at chunk boundaries
+- No dependencies needed – just string operations
 
 ### TF-IDF Vectors
 
-Instead of using a separate embedding model (which would consume precious memory alongside the LLM), we use TF-IDF — a classic information retrieval technique:
+Instead of using a separate embedding model (which would consume precious memory alongside the LLM), we use TF-IDF – a classic information retrieval technique:
 
 ```javascript
 export function termFrequency(text) {
@@ -154,7 +155,7 @@ export function cosineSimilarity(a, b) {
 
 ### SQLite Vector Store
 
-Chunks and their TF-IDF vectors are stored in SQLite using `sql.js` (pure JavaScript — no native compilation needed):
+Chunks and their TF-IDF vectors are stored in SQLite using `sql.js` (pure JavaScript – no native compilation needed):
 
 ```javascript
 export class VectorStore {
@@ -182,7 +183,7 @@ export class VectorStore {
       "INSERT INTO chunks (...) VALUES (?, ?, ?, ?, ?, ?)",
       [docId, title, category, chunkIndex, content, tfJson]
     );
-    this.save(); // Persist to disk
+    this.save(); // Persist to disc
   }
 
   search(query, topK = 5) {
@@ -192,7 +193,7 @@ export class VectorStore {
 }
 ```
 
-**Why SQLite?** For a CV plus a few job descriptions (dozens of chunks), brute-force cosine similarity over SQLite rows is near-instant (~1ms). No need for a vector database.
+**Why SQLite?** For a CV plus a few job descriptions (dozens of chunks), brute-force cosine similarity over SQLite rows is near-instant (approximately 1 ms). No need for a vector database.
 
 ---
 
@@ -201,7 +202,7 @@ export class VectorStore {
 The chat engine ties retrieval and generation together:
 
 ```javascript
-async *queryStream(userMessage, history = []) {
+async queryStream(userMessage, history = [], onChunk) {
   // 1. Retrieve relevant CV/JD chunks
   const chunks = this.retrieve(userMessage);
   const context = this._buildContext(chunks);
@@ -214,43 +215,33 @@ async *queryStream(userMessage, history = []) {
     { role: "user", content: userMessage },
   ];
 
-  // 3. Stream from the local model
-  const stream = await this.openai.chat.completions.create({
-    model: this.modelId,
-    messages,
-    temperature: 0.3,
-    stream: true,
+  // 3. Stream from the local model via the native ChatClient
+  await this.chatClient.completeStreamingChat(messages, (chunk) => {
+    const content = chunk.choices?.[0]?.delta?.content;
+    if (content) onChunk({ type: "text", data: content });
   });
-
-  // 4. Yield chunks as they arrive
-  for await (const chunk of stream) {
-    const content = chunk.choices[0]?.delta?.content;
-    if (content) yield { type: "text", data: content };
-  }
 }
 ```
 
 ---
 
-## Step 4: Dual Interfaces
+## Step 4: The Web Interface
 
-### Web UI
-
-The web frontend is a single HTML file with inline CSS and JavaScript — no build step, no framework. It communicates with the Express backend via REST/SSE:
+The web frontend is a single HTML file with inline CSS and JavaScript – no build step, no framework. It communicates with the Express backend via REST/SSE:
 
 - File upload via `multipart/form-data`
 - Streaming chat via Server-Sent Events (SSE)
 - Quick-action buttons for common follow-up queries
+- A loading overlay that shows model download/initialisation progress
 
-### CLI
+![Interview Doctor - Landing Page](screenshots/01-landing-page.png)
+*Interview Doctor's web UI – a polished, dark-themed interface running entirely on your local machine.*
 
-The CLI provides the same experience in the terminal:
+![Interview Doctor - Form Filled](screenshots/02-form-filled.png)
+*The setup form with job title, seniority level, and a pasted job description – ready to generate tailored interview questions.*
 
-```bash
-npm run cli
-```
-
-It walks you through uploading your CV, entering the job details, and then generates streaming questions with ANSI-coloured output. Follow-up questions work interactively.
+![Interview Doctor - Generated Questions](screenshots/04-questions-generated.png)
+*AI-generated interview questions tailored to your CV and the specific job description, with coaching tips and source citations.*
 
 ---
 
@@ -274,7 +265,7 @@ The extracted text is then chunked and indexed just like any other document.
 
 ## Step 6: Testing
 
-Tests use the Node.js built-in test runner — no Jest, no Mocha, no extra dependencies:
+Tests use the Node.js built-in test runner – no Jest, no Mocha, no extra dependencies:
 
 ```javascript
 import { describe, it } from "node:test";
@@ -309,16 +300,16 @@ Interview Doctor is a **pattern**, not just a product. You can adapt it for any 
 | **Domain documents** | Replace files in `docs/` with your content |
 | **System prompt** | Edit `src/prompts.js` |
 | **Chunk sizes** | Adjust `config.chunkSize` and `config.chunkOverlap` in `src/config.js` |
-| **Model** | Change `config.model` — run `foundry model list` to see options |
-| **UI** | Modify `public/index.html` — it's a single file |
+| **Model** | Change `config.model` – run `foundry model list` to see options |
+| **UI** | Modify `public/index.html` – it is a single file |
 
 ### Ideas for Adaptation
 
-- **Customer support bot** — ingest your product docs and FAQs
-- **Code review assistant** — ingest coding standards and best practices
-- **Study guide** — ingest textbooks and lecture notes
-- **Compliance checker** — ingest regulatory documents
-- **Onboarding assistant** — ingest company handbooks and processes
+- **Customer support bot** – ingest your product docs and FAQs
+- **Code review assistant** – ingest coding standards and best practices
+- **Study guide** – ingest textbooks and lecture notes
+- **Compliance checker** – ingest regulatory documents
+- **Onboarding assistant** – ingest company handbooks and processes
 
 ---
 
@@ -326,26 +317,26 @@ Interview Doctor is a **pattern**, not just a product. You can adapt it for any 
 
 On a typical laptop (no GPU):
 
-- **Ingestion**: ~20 documents indexed in under 1 second
-- **Retrieval**: ~1ms for cosine similarity search over hundreds of chunks
-- **Generation**: First token in 2-5 seconds, then streaming at readable speed
-- **Memory**: ~2 GB for the Phi-3.5 Mini model
+- **Ingestion**: approximately 20 documents indexed in under 1 second
+- **Retrieval**: approximately 1 ms for cosine similarity search over hundreds of chunks
+- **Generation**: First token in 2–5 seconds, then streaming at readable speed
+- **Memory**: approximately 2 GB for the Phi-3.5 Mini model
 
-> Foundry Local automatically selects the best model variant for your hardware — CUDA GPU, NPU, or CPU.
+> Foundry Local automatically selects the best model variant for your hardware – CUDA GPU, NPU, or CPU.
 
 ---
 
-## What I Learned
+## What I Learnt
 
 1. **Offline AI is production-ready.** Foundry Local + small models like Phi-3.5 Mini are genuinely useful for focused tasks.
 
-2. **You don't need vector databases for small collections.** SQLite + TF-IDF is fast, simple, and has zero infrastructure overhead.
+2. **You do not need vector databases for small collections.** SQLite + TF-IDF is fast, simple, and has zero infrastructure overhead.
 
 3. **RAG quality depends on chunking.** Getting chunk sizes right for your use case is more impactful than the retrieval algorithm.
 
-4. **The OpenAI-compatible API is a game-changer.** Switching from cloud to local was mostly just changing the `baseURL`.
+4. **The native ChatClient removes HTTP overhead.** The SDK's direct inference path is simpler and faster than running a web service.
 
-5. **Dual interfaces are easy when you share the engine.** The CLI and Web UI are thin layers over the same `ChatEngine` class.
+5. **A single HTML file goes a long way.** No build step, no framework – vanilla JavaScript with inline CSS is perfectly adequate for a focused UI.
 
 ---
 
@@ -357,18 +348,16 @@ cd interview-doctor-js
 npm install
 npm run ingest
 npm start      # Web UI at http://127.0.0.1:3000
-# or
-npm run cli    # Interactive terminal
 ```
 
-The full source code is on GitHub. Star it, fork it, adapt it — and good luck with your interviews! 🍀
+The full source code is on GitHub. Star it, fork it, adapt it – and good luck with your interviews! 🍀
 
 ---
 
 ## Resources
 
-- [Foundry Local](https://foundrylocal.ai/) — Microsoft's on-device AI runtime
-- [Foundry Local SDK (npm)](https://www.npmjs.com/package/foundry-local-sdk) — JavaScript SDK
-- [Foundry Local GitHub](https://github.com/microsoft/Foundry-Local) — Source, samples, and documentation
-- [Local RAG Reference](https://github.com/leestott/local-rag) — Reference RAG implementation this project is based on
-- [Original Interview Doctor (Go)](https://github.com/liamchampton/interview-doctor) — The Go version using GitHub Copilot SDK
+- [Foundry Local](https://foundrylocal.ai/) – Microsoft's on-device AI runtime
+- [Foundry Local SDK (npm)](https://www.npmjs.com/package/foundry-local-sdk) – JavaScript SDK
+- [Foundry Local GitHub](https://github.com/microsoft/Foundry-Local) – Source, samples, and documentation
+- [Local RAG Reference](https://github.com/leestott/local-rag) – Reference RAG implementation this project is based on
+- [Original Interview Doctor (Go)](https://github.com/liamchampton/interview-doctor) – The Go version using GitHub Copilot SDK

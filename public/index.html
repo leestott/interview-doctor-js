@@ -378,6 +378,68 @@
       40% { transform: scale(1); }
     }
 
+    /* ── Init overlay ── */
+    .init-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      transition: opacity 0.4s;
+    }
+
+    .init-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .init-content {
+      text-align: center;
+      max-width: 400px;
+      padding: 32px;
+    }
+
+    .init-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    .init-content h2 {
+      font-size: 1.5rem;
+      margin-bottom: 24px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.3s ease-out;
+    }
+
+    .init-message {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      min-height: 1.4em;
+    }
+
     /* ── Responsive ── */
     @media (max-width: 640px) {
       header { padding: 12px 16px; }
@@ -388,6 +450,18 @@
   </style>
 </head>
 <body>
+  <!-- Model Loading Overlay -->
+  <div class="init-overlay" id="initOverlay">
+    <div class="init-content">
+      <div style="font-size: 48px; margin-bottom: 16px;">🩺</div>
+      <h2 style="margin: 0 0 8px;">Interview Doctor</h2>
+      <p class="init-message" id="initMessage">Connecting to Foundry Local&hellip;</p>
+      <div class="progress-bar">
+        <div class="progress-fill" id="initProgress" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
   <header>
     <div class="logo">
       <span class="logo-icon">🩺</span>
@@ -412,15 +486,15 @@
         <div class="file-upload" id="dropZone">
           <div class="file-upload-icon">📄</div>
           <div class="file-upload-text">Drop a PDF, Markdown, or Text file here, or click to browse</div>
-          <div class="file-upload-hint">PDF, .md, .txt — up to 10 MB</div>
-          <input type="file" id="cvUpload" accept=".pdf,.md,.txt" hidden />
+          <div class="file-upload-hint">PDF, .md, .txt &ndash; up to 10 MB</div>
+          <input type="file" id="cvUpload" accept=".pdf,.md,.txt" style="display:none" />
         </div>
         <div class="upload-status" id="uploadStatus"></div>
       </div>
 
       <div class="form-group">
         <label for="jobTitle">Job Title</label>
-        <input type="text" id="jobTitle" placeholder="e.g. Software Engineer" />
+        <input type="text" id="jobTitle" placeholder="e.g. Software Engineer" maxlength="200" />
       </div>
 
       <div class="form-group">
@@ -439,7 +513,7 @@
 
       <div class="form-group">
         <label for="jobDesc">Job Description (optional)</label>
-        <textarea id="jobDesc" placeholder="Paste the job description here for more targeted questions..."></textarea>
+        <textarea id="jobDesc" placeholder="Paste the job description here for more targeted questions..." maxlength="5000"></textarea>
       </div>
 
       <button class="btn btn-primary" id="startBtn" style="width: 100%; justify-content: center;">
@@ -462,7 +536,7 @@
       <button class="quick-action" data-q="What are my strongest talking points based on my CV?">💪 My Strengths</button>
       <button class="quick-action" data-q="What gaps should I prepare to address?">🔍 Gap Analysis</button>
       <button class="quick-action" data-q="Generate a mock interview with sample answers">🎭 Mock Interview</button>
-      <button class="quick-action" data-q="What behavioral questions should I expect?">🧠 Behavioral Qs</button>
+      <button class="quick-action" data-q="What behavioural questions should I expect?">🧠 Behavioural Qs</button>
     </div>
 
     <!-- Chat Input -->
@@ -473,6 +547,40 @@
   </div>
 
   <script>
+    // ── Model Init Progress ──
+    (function connectInitStatus() {
+      const overlay = document.getElementById("initOverlay");
+      const bar = document.getElementById("initProgress");
+      const msg = document.getElementById("initMessage");
+      if (!overlay) return;
+
+      const evtSource = new EventSource("/api/init-status");
+
+      evtSource.onmessage = (e) => {
+        try {
+          const status = JSON.parse(e.data);
+          bar.style.width = status.percent + "%";
+          msg.textContent = status.message || "Loading\u2026";
+          if (status.ready) {
+            bar.style.width = "100%";
+            msg.textContent = "Ready!";
+            evtSource.close();
+            setTimeout(() => { overlay.style.opacity = "0"; setTimeout(() => overlay.remove(), 400); }, 600);
+          }
+          if (status.error) {
+            msg.textContent = "Error: " + status.error;
+            bar.style.background = "#e74c3c";
+            evtSource.close();
+          }
+        } catch (_) { /* ignore parse errors */ }
+      };
+
+      evtSource.onerror = () => {
+        msg.textContent = "Waiting for server\u2026";
+        setTimeout(() => { evtSource.close(); connectInitStatus(); }, 2000);
+      };
+    })();
+
     // ── State ──
     const state = { history: [], streaming: false };
 
@@ -493,7 +601,9 @@
     const compactToggle = $("compactToggle");
 
     // ── File upload ──
-    dropZone.addEventListener("click", () => cvUpload.click());
+    dropZone.addEventListener("click", (e) => {
+      if (e.target !== cvUpload) cvUpload.click();
+    });
 
     dropZone.addEventListener("dragover", (e) => {
       e.preventDefault();
@@ -531,7 +641,7 @@
 
         if (data.success) {
           uploadStatus.className = "upload-status success";
-          uploadStatus.textContent = `✅ ${data.filename} uploaded — ${data.chunks} chunks indexed (${data.totalChunks} total)`;
+          uploadStatus.textContent = `\u2705 ${data.filename} uploaded \u2013 ${data.chunks} chunks indexed (${data.totalChunks} total)`;
         } else {
           uploadStatus.className = "upload-status error";
           uploadStatus.textContent = `❌ ${data.error}`;
@@ -607,7 +717,7 @@
       const prompt = `Generate interview questions for a ${jobLevel}-level ${jobTitle} position. 
 Use the candidate's CV/resume from the retrieved context to make questions specific to their experience.
 ${jobDesc ? "Also consider this job description context: " + jobDesc.slice(0, 2000) : ""}
-Provide 5-7 targeted questions categorised as Technical, Behavioral, or Situational.
+Provide 5-7 targeted questions categorised as Technical, Behavioural, or Situational.
 Include a coaching tip for each question.`;
 
       await sendStreamingChat(prompt);
@@ -707,7 +817,7 @@ Include a coaching tip for each question.`;
         srcEl.innerHTML = `
           <details>
             <summary>📎 ${sources.length} source(s) used</summary>
-            ${sources.map(s => `<div class="source-item">${esc(s.title)} [${esc(s.category)}] – <span class="source-score">${s.score}</span></div>`).join("")}
+            ${sources.map(s => `<div class="source-item">${esc(s.title)} [${esc(s.category)}] – <span class="source-score">${esc(String(s.score))}</span></div>`).join("")}
           </details>
         `;
         msgEl.appendChild(srcEl);

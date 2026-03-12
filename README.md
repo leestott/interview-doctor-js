@@ -7,13 +7,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![RAG](https://img.shields.io/badge/Pattern-RAG_(TF--IDF)-purple)](#rag-technique-how-retrieval-works-under-the-hood)
 
-An AI-powered interview preparation assistant that runs **100% offline** on your local machine. Built with [Foundry Local](https://foundrylocal.ai/), SQLite, and JavaScript — no cloud, no API keys, no internet required.
+An AI-powered interview preparation assistant that runs **100% offline** on your local machine. Built with [Foundry Local](https://foundrylocal.ai/), SQLite, and JavaScript – no cloud, no API keys, no internet required.
 
 Upload your CV/resume and a job description, and Interview Doctor generates tailored interview questions with coaching tips, all powered by a local LLM using Retrieval-Augmented Generation (RAG).
 
 ![Interview Doctor - Landing Page](screenshots/01-landing-page.png)
 
-> **New to RAG?** Retrieval-Augmented Generation is a pattern where an AI model's answers are grounded in your own documents. Instead of relying solely on what the model learned during training, RAG retrieves relevant chunks from your uploaded CV and job description and feeds them to the model as context. This dramatically reduces hallucination and makes the questions specific to *your* experience.
+> **New to RAG?** Retrieval-Augmented Generation is a pattern where an AI model's answers are grounded in your own documents. Instead of relying solely on what the model learnt during training, RAG retrieves relevant chunks from your uploaded CV and job description and feeds them to the model as context. This dramatically reduces hallucination and makes the questions specific to *your* experience.
 
 ## How It Works
 
@@ -41,19 +41,19 @@ flowchart TD
 3. When generating questions, the engine retrieves the most relevant CV chunks
 4. Those chunks are injected into the prompt as context for the local LLM
 5. Foundry Local generates a response using Phi-3.5 Mini, grounded in the retrieved context
-6. The response streams back to the user (via SSE in the web UI, or directly in the CLI)
+6. The response streams back to the user via SSE in the web UI
 
 ## Features
 
-- **100% offline** — no internet, no cloud, no API keys, no outbound calls
-- **Dual interface** — use the web UI or the CLI terminal, both use the same RAG engine
-- **RAG-powered** — answers grounded in your actual CV and job description
-- **PDF support** — upload your CV as a PDF, text is extracted automatically
-- **Streaming responses** — real-time SSE streaming in the web UI
-- **Document management** — upload additional documents, view indexed docs
-- **Edge/compact mode** — toggle for constrained devices with limited resources
-- **Interactive follow-up** — ask follow-up questions after initial question generation
-- **Privacy-first** — all data stays on your machine, nothing leaves the device
+- **100% offline** – no internet, no cloud, no API keys, no outbound calls
+- **RAG-powered** – answers grounded in your actual CV and job description
+- **PDF support** – upload your CV as a PDF; text is extracted automatically
+- **Streaming responses** – real-time SSE streaming in the web UI
+- **Model loading progress** – visual progress bar whilst the model initialises
+- **Document management** – upload additional documents, view indexed docs
+- **Edge/compact mode** – toggle for constrained devices with limited resources
+- **Interactive follow-up** – ask follow-up questions after initial question generation
+- **Privacy-first** – all data stays on your machine; nothing leaves the device
 
 <details>
 <summary>📸 Edge Mode Screenshot</summary>
@@ -62,12 +62,19 @@ flowchart TD
 
 </details>
 
+<details>
+<summary>📸 Indexed Documents Panel</summary>
+
+![Interview Doctor - Docs Panel](screenshots/05-docs-panel.png)
+
+</details>
+
 ## Prerequisites
 
 Before you begin, make sure you have:
 
-- **Node.js ≥ 20** — [Download here](https://nodejs.org/)
-- **Foundry Local** — Microsoft's on-device AI runtime
+- **Node.js ≥ 20** – [Download here](https://nodejs.org/)
+- **Foundry Local** – Microsoft's on-device AI runtime
   ```bash
   # Windows
   winget install Microsoft.FoundryLocal
@@ -75,7 +82,7 @@ Before you begin, make sure you have:
   # macOS
   brew install microsoft/foundrylocal/foundrylocal
   ```
-- The **phi-3.5-mini** model (auto-downloaded on first run via the SDK — ~2 GB)
+- The **phi-3.5-mini** model (auto-downloaded on first run via the SDK, approximately 2 GB)
 
 > **Tip:** Run `foundry model list` to check which models are already cached on your machine.
 
@@ -92,30 +99,29 @@ npm install
 # 3. Ingest the sample interview guide documents
 npm run ingest
 
-# 4a. Start the web server
+# 4. Start the web server
 npm start
 # Open http://127.0.0.1:3000 in a browser
-
-# 4b. Or use the CLI
-npm run cli
 ```
 
 ### What Happens at Startup
 
 1. `npm run ingest` reads every `.md` file in `docs/`, splits them into overlapping chunks, computes TF-IDF vectors, and stores everything in `data/rag.db` (SQLite).
-2. `npm start` launches Foundry Local, loads the Phi-3.5 Mini model, opens the vector store, and starts the Express server on port 3000.
-3. `npm run cli` launches the interactive terminal experience — same engine, different interface.
+2. `npm start` launches Foundry Local, downloads and loads the Phi-3.5 Mini model (with progress shown in the UI), opens the vector store, and starts the Express server on port 3000.
 
 ## Using the Web UI
 
 1. Open `http://127.0.0.1:3000` in your browser
-2. Upload your CV (PDF, Markdown, or text file)
-3. Enter the job title and seniority level
-4. Optionally paste a job description for more targeted questions
-5. Click **Generate Interview Questions**
-6. Use the follow-up chat or quick-action buttons for deeper preparation
+2. Wait for the model to finish loading (a progress bar is shown)
+3. Upload your CV (PDF, Markdown, or text file)
+4. Enter the job title and seniority level
+5. Optionally paste a job description for more targeted questions
+6. Click **Generate Interview Questions**
+7. Use the follow-up chat or quick-action buttons for deeper preparation
 
 ![Interview Doctor - Form Filled](screenshots/02-form-filled.png)
+
+![Interview Doctor - Generated Questions](screenshots/04-questions-generated.png)
 
 ### Quick Actions
 
@@ -125,21 +131,7 @@ npm run cli
 | 💪 My Strengths | Identifies your strongest talking points from your CV |
 | 🔍 Gap Analysis | Highlights gaps between your CV and the job requirements |
 | 🎭 Mock Interview | Generates a mock interview with sample answers |
-| 🧠 Behavioral Qs | Focuses on behavioral/STAR-method questions |
-
-## Using the CLI
-
-```bash
-npm run cli
-```
-
-The CLI walks you through:
-1. **CV upload** — provide the path to your PDF
-2. **Job title** — what role you're applying for
-3. **Seniority level** — Junior through Manager
-4. **Job description** — optionally paste the full JD
-5. **Question generation** — tailored questions stream to your terminal
-6. **Follow-up chat** — ask additional questions interactively
+| 🧠 Behavioural Qs | Focuses on behavioural/STAR-method questions |
 
 You can also ingest a PDF directly:
 ```bash
@@ -154,6 +146,7 @@ npm run ingest -- path/to/your-cv.pdf
 | `POST` | `/api/chat/stream` | Streaming chat via SSE |
 | `POST` | `/api/upload` | Upload a document (PDF/MD/TXT) to the knowledge base |
 | `GET` | `/api/docs` | List indexed documents |
+| `GET` | `/api/init-status` | Model initialisation status (SSE) |
 | `GET` | `/api/health` | Health check |
 
 ## Project Structure
@@ -169,7 +162,6 @@ interview-doctor-js/
 ├── src/
 │   ├── chatEngine.js            # Foundry Local + RAG orchestration
 │   ├── chunker.js               # Document chunking + TF-IDF vector computation
-│   ├── cli.js                   # Interactive CLI interface
 │   ├── config.js                # App configuration (model, paths, chunk sizes)
 │   ├── ingest.js                # Batch document ingestion script
 │   ├── pdfParser.js             # PDF text extraction (offline)
@@ -187,6 +179,7 @@ interview-doctor-js/
 ├── uploads/                     # Uploaded CV files
 ├── package.json
 ├── AGENTS.md                    # AI agent instructions for this codebase
+├── CONTRIBUTING.md              # Contributor guidelines
 ├── blog_post.md                 # Developer tutorial blog post
 └── README.md
 ```
@@ -195,11 +188,11 @@ interview-doctor-js/
 
 ### 1. Document Ingestion (`src/ingest.js`)
 
-Reads `.md` files from `docs/` and PDF files, parses optional YAML front-matter, then splits the content into overlapping chunks (default: ~200 tokens with 25-token overlap). Each chunk is stored with its TF-IDF vector in SQLite.
+Reads `.md` files from `docs/` and PDF files, parses optional YAML front-matter, then splits the content into overlapping chunks (default: approximately 200 tokens with 25-token overlap). Each chunk is stored with its TF-IDF vector in SQLite.
 
 ### 2. Vector Store (`src/vectorStore.js`)
 
-A lightweight vector store backed by SQLite (via `sql.js` — pure JavaScript, no native compilation needed). Stores document chunks alongside their TF-IDF vectors. At query time, it cosine-similarity-ranks all chunks against the query vector and returns the top-K results.
+A lightweight vector store backed by SQLite (via `sql.js`, pure JavaScript with no native compilation needed). Stores document chunks alongside their TF-IDF vectors. At query time, it cosine-similarity-ranks all chunks against the query vector and returns the top-K results.
 
 ### 3. Chat Engine (`src/chatEngine.js`)
 
@@ -207,12 +200,12 @@ Orchestrates the full RAG flow:
 - Converts the user's question into a TF-IDF vector
 - Retrieves the top-K most relevant chunks from SQLite
 - Builds a prompt with system instructions + retrieved context + user question
-- Sends it to the local Phi-3.5 Mini model via the OpenAI-compatible API
+- Sends it to the local Phi-3.5 Mini model via the native `ChatClient`
 - Streams the response back chunk-by-chunk
 
 ### 4. PDF Parser (`src/pdfParser.js`)
 
-Extracts plain text from PDF files using `pdf-parse` — works entirely offline with no external API calls.
+Extracts plain text from PDF files using `pdf-parse`, working entirely offline with no external API calls.
 
 ### 5. System Prompts (`src/prompts.js`)
 
@@ -236,41 +229,40 @@ Tests use the built-in Node.js test runner (no extra dependencies). They cover t
 | Ingest PDF | `npm run ingest -- cv.pdf` | Ingest a specific PDF file |
 | Start | `npm start` | Start the web server (production) |
 | Dev | `npm run dev` | Start with auto-restart on file changes |
-| CLI | `npm run cli` | Launch the interactive CLI |
 | Test | `npm test` | Run unit tests |
 
 ## Key Concepts for New Developers
 
 ### What is Foundry Local?
 
-[Foundry Local](https://foundrylocal.ai/) is Microsoft's on-device AI runtime. It lets you run small language models (SLMs) like Phi-3.5 Mini directly on your laptop or workstation — no GPU required, no cloud dependency. It exposes an OpenAI-compatible API, so you can use the standard `openai` npm package to interact with it.
+[Foundry Local](https://foundrylocal.ai/) is Microsoft's on-device AI runtime. It lets you run small language models (SLMs) like Phi-3.5 Mini directly on your laptop or workstation – no GPU required, no cloud dependency. The JavaScript SDK manages model discovery, download, and loading, then provides a native `ChatClient` for inference.
 
 ```javascript
 import { FoundryLocalManager } from "foundry-local-sdk";
-import { OpenAI } from "openai";
 
-const manager = new FoundryLocalManager();
-const modelInfo = await manager.init("phi-3.5-mini");
+const manager = FoundryLocalManager.create({ appName: "my-app" });
+const model = await manager.catalog.getModel("phi-3.5-mini");
+await model.load();
+const chatClient = model.createChatClient();
 
-const client = new OpenAI({
-  baseURL: manager.endpoint,
-  apiKey: manager.apiKey,
-});
+const response = await chatClient.completeChat([
+  { role: "user", content: "Hello!" },
+]);
 ```
 
 ### What is TF-IDF?
 
-TF-IDF (Term Frequency–Inverse Document Frequency) is a classic information retrieval technique. Each document chunk is converted into a numeric vector based on how important each word is within that chunk relative to all chunks. At query time, the user's question is vectorized the same way and compared against all stored vectors using cosine similarity.
+TF-IDF (Term Frequency–Inverse Document Frequency) is a classic information retrieval technique. Each document chunk is converted into a numeric vector based on how important each word is within that chunk relative to all chunks. At query time, the user's question is vectorised the same way and compared against all stored vectors using cosine similarity.
 
-This project uses TF-IDF instead of embedding models to keep everything lightweight and offline — no embedding API or large model needed for retrieval.
+This project uses TF-IDF instead of embedding models to keep everything lightweight and offline – no embedding API or large model needed for retrieval.
 
 ### Why SQLite for Vectors?
 
-For small-to-medium document collections (a CV plus job descriptions), SQLite is fast enough for brute-force cosine similarity search and adds zero infrastructure. No need for Pinecone, Qdrant, or Chroma — just a single `.db` file on disk.
+For small-to-medium document collections (a CV plus job descriptions), SQLite is fast enough for brute-force cosine similarity search and adds zero infrastructure. No need for Pinecone, Qdrant, or Chroma – just a single `.db` file on disc.
 
 ## RAG Technique: How Retrieval Works Under the Hood
 
-This project implements a **lightweight, fully offline RAG pipeline** using TF-IDF vectors and cosine similarity — no embedding models, no vector databases, no external services.
+This project implements a **lightweight, fully offline RAG pipeline** using TF-IDF vectors and cosine similarity – no embedding models, no vector databases, no external services.
 
 ### The Pipeline
 
@@ -282,7 +274,7 @@ Query → TF-IDF Vector → Cosine Similarity Search → Top-K Chunks → LLM Pr
 
 ### 1. Chunking (`src/chunker.js`)
 
-Documents are split into overlapping chunks of ~200 whitespace-delimited tokens with a 25-token overlap between consecutive chunks. The overlap ensures important context isn't lost at chunk boundaries. These values are configurable in `src/config.js`:
+Documents are split into overlapping chunks of approximately 200 whitespace-delimited tokens with a 25-token overlap between consecutive chunks. The overlap ensures important context is not lost at chunk boundaries. These values are configurable in `src/config.js`:
 
 | Parameter | Default | Effect |
 |-----------|---------|--------|
@@ -290,18 +282,18 @@ Documents are split into overlapping chunks of ~200 whitespace-delimited tokens 
 | `chunkOverlap` | 25 tokens | Higher overlap = better boundary coverage, but more storage. |
 | `topK` | 5 | Number of chunks retrieved per query. Higher = more context, but may dilute relevance. |
 
-### 2. TF-IDF Vectorization
+### 2. TF-IDF Vectorisation
 
-Each chunk is converted into a **term-frequency (TF) map** — a dictionary of `{word: count}` after:
+Each chunk is converted into a **term-frequency (TF) map** – a dictionary of `{word: count}` after:
 - Lowercasing all text
 - Removing punctuation and non-alphanumeric characters
-- Filtering out ~100 common English stopwords (the, is, at, which, etc.)
+- Filtering out approximately 100 common English stopwords (the, is, at, which, etc.)
 
-This produces a sparse vector that captures which meaningful terms appear in each chunk and how often. No IDF weighting is applied at index time — the cosine similarity comparison inherently accounts for term specificity.
+This produces a sparse vector that captures which meaningful terms appear in each chunk and how often. No IDF weighting is applied at index time – the cosine similarity comparison inherently accounts for term specificity.
 
 ### 3. Cosine Similarity Retrieval
 
-At query time, the user's question is vectorized the same way and compared against every stored chunk using **cosine similarity**:
+At query time, the user's question is vectorised the same way and compared against every stored chunk using **cosine similarity**:
 
 $$\text{similarity}(A, B) = \frac{A \cdot B}{\|A\| \times \|B\|}$$
 
@@ -315,8 +307,8 @@ Retrieved chunks are formatted and injected into the system prompt alongside the
 
 | Factor | TF-IDF (this project) | Embedding Models |
 |--------|----------------------|-----------------|
-| **Offline** | Yes — pure math, no model needed | Requires an embedding model |
-| **Speed** | Instant vectorization | Model inference per chunk |
+| **Offline** | Yes – pure maths, no model needed | Requires an embedding model |
+| **Speed** | Instant vectorisation | Model inference per chunk |
 | **Storage** | Sparse vectors (small) | Dense vectors (larger) |
 | **Quality** | Good for keyword-heavy docs (CVs, JDs) | Better for semantic similarity |
 | **Dependencies** | Zero | Requires embedding model download |
@@ -360,9 +352,9 @@ This project is designed to be adapted:
 
 1. **Replace the documents** in `docs/` with your own domain-specific content
 2. **Edit the system prompt** in `src/prompts.js` to match your domain and tone
-3. **Adjust chunk sizes** in `src/config.js` — smaller chunks for precise retrieval, larger for more context
-4. **Swap the model** — change `config.model` to any Foundry Local-supported model (run `foundry model list`)
-5. **Customise the UI** — the frontend is a single HTML file with inline CSS, easy to modify
+3. **Adjust chunk sizes** in `src/config.js` – smaller chunks for precise retrieval, larger for more context
+4. **Swap the model** – change `config.model` to any Foundry Local-supported model (run `foundry model list`)
+5. **Customise the UI** – the frontend is a single HTML file with inline CSS, easy to modify
 
 ## Comparison with Original Go Version
 
@@ -372,10 +364,9 @@ This project is designed to be adapted:
 | Connectivity | Requires internet | 100% offline |
 | Document Storage | None (single-use) | SQLite RAG database |
 | CV Processing | Copilot SDK attachment | pdf-parse + TF-IDF chunking |
-| Interfaces | CLI only | CLI + Web UI |
 | Follow-up Chat | No | Yes (interactive) |
 | Document Upload | No | Yes (PDF, MD, TXT) |
 
 ## License
 
-MIT — This is a learning sample. Fork it and make it yours.
+MIT – this is a learning sample. Fork it and make it yours.
